@@ -1,6 +1,26 @@
+//
+//  MessagesScreen.swift
+//  KofCBellevue
+//
+//  Created by Shebin Vins on 12/10/26.
+//
+
 import SwiftUI
 
 struct MessagesScreen: View {
+
+    // MARK: - Text used on this screen (edit here)
+    private enum Strings {
+        static let screenTitle = "Email"
+        static let newEmailButton = "New Email"
+
+        static let emptyTitle = "No emails yet"
+        static let emptySubtitle = "Your saved outgoing emails will appear here."
+
+        static let alertTitle = "Email history"
+        static let okButton = "OK"
+    }
+
     var database = DatabaseRecipientRepository()
 
     @StateObject private var history = ConversationStore()
@@ -14,32 +34,10 @@ struct MessagesScreen: View {
                 conversationList
             }
         }
-        .navigationTitle("Messages")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showNewMessage = true
-                } label: {
-                    Image(systemName: "square.and.pencil")
-                }
-                .accessibilityLabel("New message")
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            Button {
-                showNewMessage = true
-            } label: {
-                Label(
-                    "New message",
-                    systemImage: "plus.circle.fill"
-                )
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-            }
-            .buttonStyle(.borderedProminent)
-            .padding()
-            .background(.regularMaterial)
+        .navigationTitle(Strings.screenTitle)
+        .contentMargins(.bottom, 80, for: .scrollContent)
+        .floatingActionButton(Strings.newEmailButton) {
+            showNewMessage = true
         }
         .sheet(isPresented: $showNewMessage) {
             NavigationStack {
@@ -48,7 +46,7 @@ struct MessagesScreen: View {
             .environmentObject(history)
         }
         .alert(
-            "Message history",
+            Strings.alertTitle,
             isPresented: Binding(
                 get: { history.errorText != nil },
                 set: { presented in
@@ -58,7 +56,7 @@ struct MessagesScreen: View {
                 }
             )
         ) {
-            Button("OK", role: .cancel) {
+            Button(Strings.okButton, role: .cancel) {
                 history.errorText = nil
             }
         } message: {
@@ -70,20 +68,16 @@ struct MessagesScreen: View {
         VStack(spacing: 16) {
             Spacer()
 
-            Image(
-                systemName: "bubble.left.and.bubble.right"
-            )
-            .font(.system(size: 42))
-            .foregroundStyle(.secondary)
+            Image(systemName: "envelope")
+                .font(.system(size: 42))
+                .foregroundStyle(.secondary)
 
-            Text("No conversations yet")
+            Text(Strings.emptyTitle)
                 .font(.headline)
 
-            Text(
-                "Your saved outgoing messages will appear here."
-            )
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
+            Text(Strings.emptySubtitle)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
 
             Spacer()
         }

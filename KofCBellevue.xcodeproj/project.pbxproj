@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B24D656D30CBC6D10011DAF4 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = B24D656C30CBC6D10011DAF4 /* FirebaseStorage */; };
+		B24D657230CC72410011DAF4 /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = B24D657130CC72340011DAF4 /* .gitignore */; };
 		F8176BB430A25914001937A4 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = F8176BB330A25914001937A4 /* FirebaseAuth */; };
 		F8176BB630A25914001937A4 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = F8176BB530A25914001937A4 /* FirebaseFirestore */; };
 		F8176BB830A25914001937A4 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = F8176BB730A25914001937A4 /* FirebaseMessaging */; };
@@ -32,6 +34,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		B24D657130CC72340011DAF4 /* .gitignore */ = {isa = PBXFileReference; lastKnownFileType = text; path = .gitignore; sourceTree = "<group>"; };
 		F8176A7B309D936B001937A4 /* KofCBellevue.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KofCBellevue.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F8176A88309D936B001937A4 /* KofCBellevueTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KofCBellevueTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F8176A92309D936C001937A4 /* KofCBellevueUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KofCBellevueUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -78,6 +81,7 @@
 				F8176BBD30A2778B001937A4 /* GoogleSignIn in Frameworks */,
 				F8176BB430A25914001937A4 /* FirebaseAuth in Frameworks */,
 				F8176BB630A25914001937A4 /* FirebaseFirestore in Frameworks */,
+				B24D656D30CBC6D10011DAF4 /* FirebaseStorage in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -98,12 +102,21 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		B24D656B30CBC6D10011DAF4 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		F8176A72309D936B001937A4 = {
 			isa = PBXGroup;
 			children = (
+				B24D657130CC72340011DAF4 /* .gitignore */,
 				F8176A7D309D936B001937A4 /* KofCBellevue */,
 				F8176A8B309D936B001937A4 /* KofCBellevueTests */,
 				F8176A95309D936C001937A4 /* KofCBellevueUITests */,
+				B24D656B30CBC6D10011DAF4 /* Frameworks */,
 				F8176A7C309D936B001937A4 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -143,6 +156,7 @@
 				F8176BB730A25914001937A4 /* FirebaseMessaging */,
 				F8176BBC30A2778B001937A4 /* GoogleSignIn */,
 				F8176BBE30A2778B001937A4 /* GoogleSignInSwift */,
+				B24D656C30CBC6D10011DAF4 /* FirebaseStorage */,
 			);
 			productName = KofCBellevue;
 			productReference = F8176A7B309D936B001937A4 /* KofCBellevue.app */;
@@ -247,6 +261,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B24D657230CC72410011DAF4 /* .gitignore in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -431,7 +446,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = H4U646DT24;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = KofCBellevue/Info.plist;
@@ -468,7 +483,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = H4U646DT24;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = KofCBellevue/Info.plist;
@@ -638,6 +653,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		B24D656C30CBC6D10011DAF4 /* FirebaseStorage */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F8176BB230A25914001937A4 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseStorage;
+		};
 		F8176BB330A25914001937A4 /* FirebaseAuth */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = F8176BB230A25914001937A4 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;

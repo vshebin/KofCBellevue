@@ -14,6 +14,7 @@ import FirebaseFirestore
 @MainActor
 struct ProfileScreen: View {
     @EnvironmentObject private var session: AuthSession
+    @AppStorage("appearance") private var appearance = "System"
 
     @State private var email = ""
     @State private var phoneNumber = ""
@@ -67,6 +68,51 @@ struct ProfileScreen: View {
                 .padding(.vertical)
             }
 
+            Section("Profile details") {
+                if isLoadingProfile {
+                    ProgressView("Loading profile…")
+                } else if let profileError {
+                    Text(profileError)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+
+                    Button("Retry") {
+                        Task {
+                            await loadProfile(
+                                userID: session.user?.uid
+                            )
+                        }
+                    }
+                } else {
+                    LabeledContent("Email") {
+                        Text(email.isEmpty ? "Not provided" : email)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing)
+                            .textSelection(.enabled)
+                    }
+
+                    LabeledContent("Phone number") {
+                        Text(
+                            phoneNumber.isEmpty
+                                ? "Not provided"
+                                : phoneNumber
+                        )
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                        .textSelection(.enabled)
+                    }
+                }
+            }
+
+            Section {
+                NavigationLink {
+                    SettingsScreen(appearance: $appearance)
+                } label: {
+                    Label("Settings", systemImage: "gearshape.fill")
+                        .frame(minHeight: 36)
+                }
+            }
+
             Section {
                 Button(role: .destructive) {
                     session.signOut()
@@ -101,42 +147,6 @@ struct ProfileScreen: View {
                     Text(message)
                         .font(.footnote)
                         .foregroundStyle(.red)
-                }
-            }
-
-            Section("Profile details") {
-                if isLoadingProfile {
-                    ProgressView("Loading profile…")
-                } else if let profileError {
-                    Text(profileError)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-
-                    Button("Retry") {
-                        Task {
-                            await loadProfile(
-                                userID: session.user?.uid
-                            )
-                        }
-                    }
-                } else {
-                    LabeledContent("Email") {
-                        Text(email.isEmpty ? "Not provided" : email)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.trailing)
-                            .textSelection(.enabled)
-                    }
-
-                    LabeledContent("Phone number") {
-                        Text(
-                            phoneNumber.isEmpty
-                                ? "Not provided"
-                                : phoneNumber
-                        )
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.trailing)
-                        .textSelection(.enabled)
-                    }
                 }
             }
         }
@@ -286,3 +296,4 @@ struct ProfileScreen: View {
 private enum PhotoLoadingError: Error {
     case invalidImage
 }
+

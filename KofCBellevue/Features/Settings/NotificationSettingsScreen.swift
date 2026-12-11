@@ -1,3 +1,10 @@
+//
+//  NotificationSettingsScreen.swift
+//  KofCBellevue
+//
+//  Created by Shebin on 11/6/26.
+//
+
 import SwiftUI
 import UserNotifications
 struct NotificationSettingsScreen: View {
