@@ -1,3 +1,10 @@
+//
+//  BannerImageStore.swift
+//  KofCBellevue
+//
+//  Created by Shebin Vins on 12/9/26.
+//
+
 import UIKit
 
 struct BannerImageStore {
@@ -49,3 +56,4 @@ enum BannerStoreError: LocalizedError {
         }
     }
 }
+

@@ -1,3 +1,10 @@
+//
+//  ManageBannersScreen.swift
+//  KofCBellevue
+//
+//  Created by Shebin Vins on 12/11/26.
+//
+
 import SwiftUI
 
 struct ManageBannersScreen: View {
@@ -5,7 +12,7 @@ struct ManageBannersScreen: View {
     var body: some View {
         List {
             Section {
-                Text("Changes are saved on this device only. Login, permissions and shared publishing will be connected later.")
+                Text("Banners you publish here appear on every member's Home screen.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Banner 1 — Default Welcome") {
@@ -20,7 +27,7 @@ struct ManageBannersScreen: View {
                     let banner = model.content(for: slot)
                     if let image = model.imageStore.image(named: banner.imageFilename) {
                         Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 140)
-                        Text(banner.isPublished ? (banner.isEnabled ? "Published locally" : "Disabled") : "Draft — hidden on Home")
+                        Text(banner.isPublished ? (banner.isEnabled ? "Published" : "Disabled") : "Draft — hidden on Home")
                             .font(.caption).foregroundStyle(.secondary)
                     } else {
                         Text("Empty — hidden on Home").foregroundStyle(.secondary)
@@ -42,6 +49,8 @@ struct ManageBannersScreen: View {
             }
         }
         .navigationTitle("Manage Banners")
+        .onAppear { print("ManageBannersScreen appeared, banners:", model.banners.count) }
+        .onAppear { model.start() }
         .alert("Banner Storage", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") { model.errorMessage = nil }
         } message: { Text(model.errorMessage ?? "") }

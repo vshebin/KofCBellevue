@@ -9,11 +9,11 @@ import SwiftUI
 
 struct ChatScreen: View {
     @StateObject private var viewModel: ChatViewModel
-
+    
     init(conversation: Conversation) {
         _viewModel = StateObject(wrappedValue: ChatViewModel(conversation: conversation))
     }
-
+    
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
@@ -33,14 +33,14 @@ struct ChatScreen: View {
                     markSeen()
                 }
             }
-
+            
             Divider()
-
+            
             HStack(spacing: 8) {
                 TextField("Message", text: $viewModel.draft, axis: .vertical)
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...4)
-
+                
                 Button {
                     viewModel.send()
                 } label: {
@@ -70,7 +70,7 @@ struct ChatScreen: View {
             viewModel.stop()
         }
     }
-
+    
     private func markSeen() {
         let latest = viewModel.messages.last?.text ?? viewModel.conversation.lastMessage
         UnreadTracker.shared.markSeen(
@@ -78,7 +78,7 @@ struct ChatScreen: View {
             lastMessage: latest
         )
     }
-
+    
     private func bubble(for message: ChatMessage) -> some View {
         let isMine = message.senderID == viewModel.myUID
         return HStack {

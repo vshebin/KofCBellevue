@@ -10,17 +10,17 @@ import GoogleSignInSwift
 
 struct LoginScreen: View {
     @EnvironmentObject private var session: AuthSession
-
+    
     @State private var email = ""
     @State private var password = ""
-
+    
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
                 Text("Sign in to KoC Bellevue")
                     .font(.title2.bold())
                     .padding(.top, 24)
-
+                
                 VStack(spacing: 16) {
                     TextField("Email address", text: $email)
                         .textContentType(.username)
@@ -28,19 +28,19 @@ struct LoginScreen: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .textFieldStyle(.roundedBorder)
-
+                    
                     SecureField("Password", text: $password)
                         .textContentType(.password)
                         .textFieldStyle(.roundedBorder)
                 }
-
+                
                 if let message = session.errorMessage {
                     Text(message)
                         .font(.footnote)
                         .foregroundStyle(.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
+                
                 Button {
                     Task {
                         await session.signIn(
@@ -60,14 +60,14 @@ struct LoginScreen: View {
                     ).isEmpty ||
                     password.isEmpty
                 )
-
+                
                 HStack {
                     Rectangle().frame(height: 1)
                     Text("or")
                     Rectangle().frame(height: 1)
                 }
                 .foregroundStyle(.secondary)
-
+                
                 // Google sign-in and Sign up, side by side
                 HStack(spacing: 12) {
                     GoogleSignInButton {
@@ -89,7 +89,7 @@ struct LoginScreen: View {
                     .buttonStyle(.bordered)
                     .disabled(session.isBusy)
                 }
-
+                
                 if session.isBusy {
                     ProgressView("Signing in…")
                 }

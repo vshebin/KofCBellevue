@@ -1,3 +1,10 @@
+//
+//  ChatRepository.swift
+//  KofCBellevue
+//
+//  Created by Shebin Vins on 12/9/26.
+//
+
 import Foundation
 
 @MainActor

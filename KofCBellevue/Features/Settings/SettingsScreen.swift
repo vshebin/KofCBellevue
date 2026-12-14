@@ -19,12 +19,6 @@ struct SettingsScreen: View {
                     Text("Dark").tag("Dark")
                 }
             }
-            
-            Section("Contacts") {
-                NavigationLink("Member Contacts") {
-                    MemberContactsScreen()
-                }
-            }
 
             Section("Notifications") {
                 NavigationLink("Notification preferences") {

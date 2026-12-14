@@ -5,6 +5,11 @@
 //  Created by Shebin Vins on 12/9/26.
 //
 
+//
+//  ContactSaver.swift
+//  KofCBellevue
+//
+
 import Foundation
 import Contacts
 
@@ -26,7 +31,10 @@ struct ContactSaver {
             )
         }
 
-        if let phone, !phone.isEmpty, try contactExists(phone: phone, store: store) {
+        let cleanPhone = phone?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let cleanEmail = email?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        if try contactExists(phone: cleanPhone, email: cleanEmail, store: store) {
             return .alreadyExists
         }
 
@@ -36,15 +44,15 @@ struct ContactSaver {
         contact.familyName = parts.count > 1 ? parts[1] : ""
         contact.organizationName = "Knights of Columbus Bellevue"
 
-        if let phone, !phone.isEmpty {
+        if !cleanPhone.isEmpty {
             contact.phoneNumbers = [
                 CNLabeledValue(label: CNLabelPhoneNumberMobile,
-                               value: CNPhoneNumber(stringValue: phone))
+                               value: CNPhoneNumber(stringValue: cleanPhone))
             ]
         }
-        if let email, !email.isEmpty {
+        if !cleanEmail.isEmpty {
             contact.emailAddresses = [
-                CNLabeledValue(label: CNLabelWork, value: email as NSString)
+                CNLabeledValue(label: CNLabelWork, value: cleanEmail as NSString)
             ]
         }
 
@@ -54,22 +62,36 @@ struct ContactSaver {
         return .saved
     }
 
-    private func contactExists(phone: String, store: CNContactStore) throws -> Bool {
-        let digits = phone.filter(\.isNumber)
-        guard !digits.isEmpty else { return false }
-        let keys = [CNContactPhoneNumbersKey as CNKeyDescriptor]
+    private func phoneKey(_ raw: String) -> String {
+        let digits = raw.filter(\.isNumber)
+        return digits.count >= 10 ? String(digits.suffix(10)) : digits
+    }
+
+    private func contactExists(phone: String, email: String, store: CNContactStore) throws -> Bool {
+        let wantedPhone = phoneKey(phone)
+        let wantedEmail = email.lowercased()
+        guard !wantedPhone.isEmpty || !wantedEmail.isEmpty else { return false }
+
+        let keys: [CNKeyDescriptor] = [
+            CNContactPhoneNumbersKey as CNKeyDescriptor,
+            CNContactEmailAddressesKey as CNKeyDescriptor
+        ]
         let request = CNContactFetchRequest(keysToFetch: keys)
         var found = false
+
         try store.enumerateContacts(with: request) { contact, stop in
-            for number in contact.phoneNumbers {
-                let existing = number.value.stringValue.filter(\.isNumber)
-                if existing.hasSuffix(digits) || digits.hasSuffix(existing), !existing.isEmpty {
-                    found = true
-                    stop.pointee = true
-                    return
-                }
+            let phoneMatch = !wantedPhone.isEmpty && contact.phoneNumbers.contains {
+                phoneKey($0.value.stringValue) == wantedPhone
+            }
+            let emailMatch = !wantedEmail.isEmpty && contact.emailAddresses.contains {
+                String($0.value).lowercased() == wantedEmail
+            }
+            if phoneMatch || emailMatch {
+                found = true
+                stop.pointee = true
             }
         }
         return found
     }
 }
+

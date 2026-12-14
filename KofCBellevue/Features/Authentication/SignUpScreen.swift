@@ -9,29 +9,29 @@ import SwiftUI
 
 struct SignUpScreen: View {
     @EnvironmentObject private var session: AuthSession
-
+    
     @State private var email = ""
     @State private var password = ""
     @State private var confirmPassword = ""
-
+    
     private var hasEmptyFields: Bool {
         email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
         password.isEmpty ||
         confirmPassword.isEmpty
     }
-
+    
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
                 Text("Create your account")
                     .font(.title2.bold())
                     .padding(.top, 24)
-
+                
                 Text("Register with your email address and a password.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-
+                
                 VStack(spacing: 16) {
                     TextField("Email address", text: $email)
                         .textContentType(.emailAddress)
@@ -40,12 +40,12 @@ struct SignUpScreen: View {
                         .autocorrectionDisabled()
                         .textFieldStyle(.roundedBorder)
                         .disabled(session.isBusy)
-
+                    
                     SecureField("Password", text: $password)
                         .textContentType(.newPassword)
                         .textFieldStyle(.roundedBorder)
                         .disabled(session.isBusy)
-
+                    
                     SecureField(
                         "Confirm password",
                         text: $confirmPassword
@@ -54,7 +54,7 @@ struct SignUpScreen: View {
                     .textFieldStyle(.roundedBorder)
                     .disabled(session.isBusy)
                 }
-
+                
                 if let message = session.errorMessage {
                     Text(message)
                         .font(.footnote)
@@ -64,7 +64,7 @@ struct SignUpScreen: View {
                             alignment: .leading
                         )
                 }
-
+                
                 Button {
                     Task {
                         await session.signUp(
@@ -79,7 +79,7 @@ struct SignUpScreen: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(session.isBusy || hasEmptyFields)
-
+                
                 if session.isBusy {
                     ProgressView("Creating your account…")
                 }

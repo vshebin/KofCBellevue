@@ -11,6 +11,7 @@ struct NotificationSettingsScreen: View {
     @AppStorage("koc.notifications.enabled") private var enabled = false
     @AppStorage("koc.notifications.tone") private var tone = NotificationTone.defaultTone.rawValue
     @AppStorage("koc.notifications.hidePreview") private var hidePreview = false
+    @AppStorage("eventRemindersEnabled") private var remindersOn = true
     @State private var status = ""
     var body: some View {
         Form {
@@ -28,6 +29,16 @@ struct NotificationSettingsScreen: View {
             } header: { Text("App notifications") } footer: {
                 Text("The app preference does not change iOS system settings or enable server delivery.")
             }
+            
+            Section {
+                Toggle("Event reminders", isOn: $remindersOn)
+                    .onChange(of: remindersOn) {
+                        Task { await ReminderScheduler.shared.rebuild() }
+                    }
+            } footer: {
+                Text("Get a notification before meetings and events.")
+            }
+            
             Section("Sound") {
                 Picker("Notification tone", selection: $tone) {
                     ForEach(NotificationTone.allCases) { option in
@@ -36,9 +47,11 @@ struct NotificationSettingsScreen: View {
                 }
                 Text("Custom tones are disabled until gentle-bell.wav and soft-chime.wav are added to the app target. This setting does not change SMS or Mail tones.").font(.footnote).foregroundStyle(.secondary)
             }
+            
             Section("Preview") {
                 Toggle("Hide message content", isOn: $hidePreview)
             }
+            
             Section {
                 Button("Send local test notification") {
                     Task { @MainActor in

@@ -8,18 +8,16 @@
 import SwiftUI
 
 struct ChatRecipientPickerScreen: View {
-
-    // MARK: - Text used on this screen (edit here)
+    
     private enum Strings {
         static let screenTitle = "Select Recipients"
         static let searchPrompt = "Search names, phones or emails"
         static let directorySection = "KofC Directory"
         static let contactsSection = "Contacts"
-        static let otherMembersSection = "Other app members"
         static let loadingDirectory = "Loading directory…"
         static let loadingContacts = "Loading contacts…"
         static let noDirectory = "No directory members available."
-        static let noContacts = "No saved contacts."
+        static let noContacts = "No contacts found."
         static let noMatches = "No matches."
         static let notOnAppLabel = "Member, not on the app yet"
         static let notMemberLabel = "Not in the KofC Bellevue directory"
@@ -27,25 +25,27 @@ struct ChatRecipientPickerScreen: View {
         static let blockedTitle = "Can't message yet"
         static let okButton = "OK"
     }
-
+    
     private enum Status {
         case onApp(ChatProfile)
         case notOnApp
         case notMember
     }
-
+    
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var viewModel: NewMessageViewModel
     @StateObject private var directoryModel: RecipientPickerViewModel
-
+    
     private let database: DatabaseRecipientRepository
-    private let firebaseContacts = FirebaseMessageContacts()
-
-    @State private var savedContacts: [KoCRecipient] = []
-    @State private var isLoadingSaved = false
+    private let phoneRepository = PhoneContactsRepository()
+    private let myEmail = ChatRepository().myEmail
+    
+    @State private var phoneContacts: [KoCRecipient] = []
+    @State private var isLoadingPhone = false
+    @State private var phoneError: String?
     @State private var search = ""
     @State private var blockedMessage: String?
-
+    
     init(viewModel: NewMessageViewModel, database: DatabaseRecipientRepository) {
         _viewModel = ObservedObject(wrappedValue: viewModel)
         self.database = database
@@ -53,16 +53,18 @@ struct ChatRecipientPickerScreen: View {
             wrappedValue: RecipientPickerViewModel(database: database)
         )
     }
-
+    
     var body: some View {
-        List {
-            directorySection
-            contactsSection
-            otherMembersSection
+        VStack(spacing: 12) {
+            ContactSearchField(text: $search, prompt: Strings.searchPrompt)
+            
+            directoryPanel
+            phonePanel
         }
+        .padding(.vertical, 8)
+        .background(Color(.systemGroupedBackground))
         .navigationTitle(Strings.screenTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $search, prompt: Strings.searchPrompt)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("\(Strings.doneButton) (\(viewModel.selectedIDs.count))") {
@@ -80,73 +82,54 @@ struct ChatRecipientPickerScreen: View {
         }
         .task { await loadAll() }
     }
-
-    // MARK: - Sections
-
-    private var directorySection: some View {
-        Section(Strings.directorySection) {
+    
+    // MARK: - Panels
+    
+    private var directoryPanel: some View {
+        ContactPanel(title: Strings.directorySection) {
             if directoryModel.isLoading {
-                ProgressView(Strings.loadingDirectory)
+                ProgressView(Strings.loadingDirectory).padding()
             } else if let error = directoryModel.errorText {
-                Text(error).font(.footnote).foregroundStyle(Color.red)
-            } else if filteredDirectory.isEmpty {
+                Text(error).font(.footnote).foregroundStyle(Color.red).padding()
+            } else if directoryList.isEmpty {
                 Text(searchQuery.isEmpty ? Strings.noDirectory : Strings.noMatches)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.secondary).padding()
             } else {
-                ForEach(filteredDirectory) { recipient in
-                    recipientRow(recipient, inDirectory: true)
+                ForEach(directoryList) { recipient in
+                    recipientRow(recipient, status: directoryStatus(for: recipient))
                 }
             }
         }
     }
-
-    private var contactsSection: some View {
-        Section(Strings.contactsSection) {
-            if isLoadingSaved {
-                ProgressView(Strings.loadingContacts)
-            } else if filteredSaved.isEmpty {
+    
+    private var phonePanel: some View {
+        ContactPanel(title: Strings.contactsSection) {
+            if isLoadingPhone {
+                ProgressView(Strings.loadingContacts).padding()
+            } else if let phoneError {
+                Text(phoneError).font(.footnote).foregroundStyle(Color.secondary).padding()
+            } else if phoneList.isEmpty {
                 Text(searchQuery.isEmpty ? Strings.noContacts : Strings.noMatches)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.secondary).padding()
             } else {
-                ForEach(filteredSaved) { recipient in
-                    recipientRow(recipient, inDirectory: isInDirectory(recipient))
+                ForEach(phoneList) { recipient in
+                    recipientRow(recipient, status: phoneStatus(for: recipient))
                 }
             }
         }
     }
-
-    @ViewBuilder
-    private var otherMembersSection: some View {
-        let others = filteredOtherMembers
-        if !others.isEmpty {
-            Section(Strings.otherMembersSection) {
-                ForEach(others) { profile in
-                    row(
-                        title: profile.displayName,
-                        subtitle: profile.email,
-                        subtitleIsWarning: false,
-                        selected: viewModel.selectedIDs.contains(profile.id),
-                        blocked: false
-                    ) {
-                        viewModel.toggle(profile)
-                    }
-                }
-            }
-        }
-    }
-
+    
     // MARK: - Rows
-
-    private func recipientRow(_ recipient: KoCRecipient, inDirectory: Bool) -> some View {
-        let state = status(for: recipient, inDirectory: inDirectory)
+    
+    private func recipientRow(_ recipient: KoCRecipient, status: Status) -> some View {
         let address = recipient.emailAddresses.first ?? recipient.phoneNumbers.first ?? ""
-
-        switch state {
+        
+        switch status {
         case .onApp(let profile):
             return row(
                 title: recipient.name,
                 subtitle: address,
-                subtitleIsWarning: false,
+                warning: false,
                 selected: viewModel.selectedIDs.contains(profile.id),
                 blocked: false
             ) {
@@ -156,7 +139,7 @@ struct ChatRecipientPickerScreen: View {
             return row(
                 title: recipient.name,
                 subtitle: Strings.notOnAppLabel,
-                subtitleIsWarning: true,
+                warning: true,
                 selected: false,
                 blocked: true
             ) {
@@ -166,7 +149,7 @@ struct ChatRecipientPickerScreen: View {
             return row(
                 title: recipient.name,
                 subtitle: Strings.notMemberLabel,
-                subtitleIsWarning: true,
+                warning: true,
                 selected: false,
                 blocked: true
             ) {
@@ -174,79 +157,89 @@ struct ChatRecipientPickerScreen: View {
             }
         }
     }
-
+    
     private func row(
         title: String,
         subtitle: String,
-        subtitleIsWarning: Bool,
+        warning: Bool,
         selected: Bool,
         blocked: Bool,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .foregroundStyle(blocked ? Color.secondary : Color.primary)
-                    if !subtitle.isEmpty {
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(subtitleIsWarning ? Color.orange : Color.secondary)
-                    }
-                }
-                Spacer()
+            ContactRow(
+                title: title,
+                subtitle: subtitle,
+                warning: warning,
+                dimmed: blocked
+            ) {
                 Image(systemName: blocked
                       ? "exclamationmark.circle"
                       : (selected ? "checkmark.circle.fill" : "circle"))
-                    .foregroundStyle(
-                        blocked ? Color.orange
-                                : (selected ? Color.accentColor : Color.secondary)
-                    )
+                .font(.title3)
+                .foregroundStyle(
+                    blocked ? Color.orange
+                    : (selected ? Color.accentColor : Color.secondary)
+                )
             }
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
-
+    
     // MARK: - Membership logic
-
-    private func status(for recipient: KoCRecipient, inDirectory: Bool) -> Status {
-        if let profile = profile(for: recipient) { return .onApp(profile) }
-        return inDirectory ? .notOnApp : .notMember
+    
+    private func profile(forEmail email: String?) -> ChatProfile? {
+        guard let email = email?.lowercased(), !email.isEmpty else { return nil }
+        return viewModel.members.first { $0.email.lowercased() == email }
     }
-
-    private func profile(for recipient: KoCRecipient) -> ChatProfile? {
-        let emails = Set(recipient.emailAddresses.map { $0.lowercased() })
-        guard !emails.isEmpty else { return nil }
-        return viewModel.members.first { emails.contains($0.email.lowercased()) }
-    }
-
-    private func isInDirectory(_ recipient: KoCRecipient) -> Bool {
-        let emails = Set(recipient.emailAddresses.map { $0.lowercased() })
-        let phones = Set(recipient.phoneNumbers.map { phoneKey($0) }.filter { !$0.isEmpty })
-
-        return directoryModel.members.contains { member in
-            let memberEmails = Set(member.emailAddresses.map { $0.lowercased() })
-            let memberPhones = Set(member.phoneNumbers.map { phoneKey($0) })
-            return !emails.isDisjoint(with: memberEmails)
-                || !phones.isDisjoint(with: memberPhones)
+    
+    private func directoryStatus(for recipient: KoCRecipient) -> Status {
+        if let profile = profile(forEmail: recipient.emailAddresses.first) {
+            return .onApp(profile)
         }
+        return .notOnApp
     }
-
-    private func phoneKey(_ raw: String) -> String {
-        let digits = raw.filter { $0.isNumber }
-        return digits.count >= 10 ? String(digits.suffix(10)) : digits
+    
+    private func phoneStatus(for recipient: KoCRecipient) -> Status {
+        let wanted = keys(for: recipient)
+        guard let member = directoryModel.members.first(where: {
+            !keys(for: $0).isDisjoint(with: wanted)
+        }) else { return .notMember }
+        
+        if let profile = profile(forEmail: member.emailAddresses.first) {
+            return .onApp(profile)
+        }
+        return .notOnApp
     }
-
-    // MARK: - Filtering
-
+    
+    private func keys(for recipient: KoCRecipient) -> Set<String> {
+        var result = Set(recipient.emailAddresses.map { "e:" + $0.lowercased() })
+        for phone in recipient.phoneNumbers {
+            let digits = phone.filter { $0.isNumber }
+            let key = digits.count >= 10 ? String(digits.suffix(10)) : digits
+            if !key.isEmpty { result.insert("p:" + key) }
+        }
+        return result
+    }
+    
+    // MARK: - Lists
+    
     private var searchQuery: String {
         search.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-
-    private var filteredDirectory: [KoCRecipient] { filtered(directoryModel.members) }
-    private var filteredSaved: [KoCRecipient] { filtered(savedContacts) }
-
+    
+    private var directoryList: [KoCRecipient] {
+        filtered(directoryModel.members.filter {
+            $0.emailAddresses.first?.lowercased() != myEmail
+        })
+    }
+    
+    private var phoneList: [KoCRecipient] {
+        filtered(phoneContacts.filter { recipient in
+            !recipient.emailAddresses.contains { $0.lowercased() == myEmail }
+        })
+    }
+    
     private func filtered(_ recipients: [KoCRecipient]) -> [KoCRecipient] {
         let query = searchQuery
         guard !query.isEmpty else { return recipients }
@@ -256,33 +249,25 @@ struct ChatRecipientPickerScreen: View {
             || recipient.emailAddresses.contains { $0.localizedCaseInsensitiveContains(query) }
         }
     }
-
-    private var filteredOtherMembers: [ChatProfile] {
-        let listed = directoryModel.members + savedContacts
-        let matchedIDs = Set(listed.compactMap { profile(for: $0)?.id })
-        let others = viewModel.members.filter { !matchedIDs.contains($0.id) }
-
-        let query = searchQuery
-        guard !query.isEmpty else { return others }
-        return others.filter {
-            $0.displayName.localizedCaseInsensitiveContains(query)
-            || $0.email.localizedCaseInsensitiveContains(query)
-        }
-    }
-
+    
     // MARK: - Loading
-
+    
     private func loadAll() async {
         if viewModel.members.isEmpty { await viewModel.load() }
-
+        
         if database.isConfigured {
             await directoryModel.loadDatabase()
         } else {
             directoryModel.errorText = "The member directory is not configured."
         }
-
-        isLoadingSaved = true
-        savedContacts = (try? await firebaseContacts.loadContacts()) ?? []
-        isLoadingSaved = false
+        
+        isLoadingPhone = true
+        defer { isLoadingPhone = false }
+        do {
+            phoneContacts = try await phoneRepository.loadRecipients()
+            phoneError = nil
+        } catch {
+            phoneError = error.localizedDescription
+        }
     }
 }

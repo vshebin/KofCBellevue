@@ -18,6 +18,8 @@ struct KofCBellevueApp: App {
     @StateObject private var bannerModel = BannerManagementViewModel(
         repository: LocalBannerRepository()
     )
+    
+    @StateObject private var seriesStore = SeriesStore()
 
     var body: some Scene {
         WindowGroup {
@@ -26,6 +28,7 @@ struct KofCBellevueApp: App {
             }
             .environmentObject(session)
             .environmentObject(bannerModel)
+            .environmentObject(seriesStore)
             .onOpenURL { url in
                 _ = GIDSignIn.sharedInstance.handle(url)
             }

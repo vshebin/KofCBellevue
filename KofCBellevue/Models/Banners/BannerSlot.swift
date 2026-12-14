@@ -1,3 +1,10 @@
+//
+//  BannerSlot.swift
+//  KofCBellevue
+//
+//  Created by Shebin Vins on 12/9/26.
+//
+
 import Foundation
 
 enum BannerSlot: Int, Codable, CaseIterable, Identifiable {

@@ -9,77 +9,57 @@ import SwiftUI
 
 struct PublishedMinutesScreen: View {
     @Environment(\.dismiss) private var dismiss
-
-    @AppStorage(LocalMinutesStorage.publishedTitleKey)
-    private var publishedTitle = ""
-
-    @AppStorage(LocalMinutesStorage.publishedBodyKey)
-    private var publishedBody = ""
-
-    private var publishedDate: Date? {
-        UserDefaults.standard.object(
-            forKey: LocalMinutesStorage.publishedDateKey
-        ) as? Date
-    }
+    @StateObject private var model = MinutesViewModel()
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if publishedBody.trimmingCharacters(
-                    in: .whitespacesAndNewlines
-                ).isEmpty {
-                    ContentUnavailableView(
-                        "No Published Minutes",
-                        systemImage: "doc.text",
-                        description: Text(
-                            "Published meeting minutes will appear here."
-                        )
-                    )
-                } else {
-                    Label(
-                        "MEETING MINUTES",
-                        systemImage: "doc.text.fill"
-                    )
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                if model.isLoading {
+                    ProgressView("Loading minutes…")
+                } else if let error = model.errorMessage {
+                    Text(error)
+                        .foregroundStyle(Color.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if let latest = model.latest {
+                    Label("MEETING MINUTES", systemImage: "doc.text.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
 
-                    Text(publishedTitle)
+                    Text(latest.title)
                         .font(.title.bold())
+                        .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
 
-                    if let publishedDate {
-                        Text(
-                            "Published \(publishedDate.formatted(date: .abbreviated, time: .omitted))"
-                        )
+                    Text("Published \(latest.publishedAt.formatted(date: .abbreviated, time: .omitted))")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    }
 
                     Divider()
 
-                    Text(publishedBody)
+                    Text(latest.body)
                         .font(.body)
-                        .frame(
-                            maxWidth: .infinity,
-                            alignment: .leading
-                        )
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
+                } else {
+                    ContentUnavailableView(
+                        "No Published Minutes",
+                        systemImage: "doc.text",
+                        description: Text("Published meeting minutes will appear here.")
+                    )
                 }
             }
             .padding(24)
-            .frame(
-                maxWidth: .infinity,
-                alignment: .leading
-            )
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle("Meeting Minutes")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done") {
-                    dismiss()
-                }
+                Button("Done") { dismiss() }
             }
         }
+        .onAppear { model.start() }
+        .onDisappear { model.stop() }
     }
 }

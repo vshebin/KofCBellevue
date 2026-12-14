@@ -1,3 +1,10 @@
+//
+//  BannerPreviewScreen.swift
+//  KofCBellevue
+//
+//  Created by Shebin Vins on 12/11/26.
+//
+
 import SwiftUI
 
 struct BannerPreviewScreen: View {

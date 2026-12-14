@@ -9,25 +9,27 @@ struct ContentView: View {
     @State private var showMenu = false
     @State private var showNotifications = false
     @State private var minutesRoute: MinutesRoute?
+    @State private var showBanners = false
     @StateObject private var chatModel = ConversationListViewModel()
     @ObservedObject private var tracker = UnreadTracker.shared
+    
     private let accent = Color(red: 0.14, green: 0.28, blue: 0.47)
-
+    
     private var unreadConversations: [Conversation] {
         chatModel.conversations.filter { tracker.isUnread($0) }
     }
-
+    
     private var unreadCount: Int {
         unreadConversations.count
     }
-
+    
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 mainTabs
                     .allowsHitTesting(!showMenu)
                     .accessibilityHidden(showMenu)
-
+                
                 if showMenu {
                     Color.black.opacity(0.35)
                         .ignoresSafeArea()
@@ -36,7 +38,7 @@ struct ContentView: View {
                         .accessibilityLabel("Close menu")
                         .accessibilityAddTraits(.isButton)
                         .transition(.opacity)
-
+                    
                     drawer
                         .frame(width: min(320, geometry.size.width * 0.86))
                         .frame(maxHeight: .infinity)
@@ -109,8 +111,19 @@ struct ContentView: View {
                     }
             }
         }
+        .sheet(isPresented: $showBanners) {
+            NavigationStack {
+                ManageBannersScreen()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showBanners = false }
+                        }
+                    }
+            }
+            .environmentObject(bannerModel)
+        }
     }
-
+    
     private var mainTabs: some View {
         TabView(selection: $tab) {
             NavigationStack {
@@ -144,16 +157,16 @@ struct ContentView: View {
             }
             .tabItem { Label("Home", systemImage: "house.fill") }
             .tag(0)
-
+            
             NavigationStack { MessagesHubScreen() }
                 .tabItem { Label("Messages", systemImage: "bubble.left.and.bubble.right.fill") }
                 .badge(unreadCount)
                 .tag(1)
-
+            
             NavigationStack { MemberContactsScreen() }
                 .tabItem { Label("Contacts", systemImage: "person.2.fill") }
                 .tag(2)
-
+            
             NavigationStack { ProfileScreen() }
                 .tabItem { Label("Profile", systemImage: "person.crop.circle.fill") }
                 .tag(3)
@@ -164,14 +177,15 @@ struct ContentView: View {
         .onAppear { chatModel.start() }
         .onDisappear { chatModel.stop() }
     }
-
+    
     private var selectedMenuDestination: SideMenuDestination {
         tab == 1 ? .messages : .home
     }
-
+    
     private func handleMenuSelection(_ destination: SideMenuDestination) {
+        print("Menu selected:", destination)
         setMenu(false)
-
+        
         switch destination {
         case .home:
             tab = 0
@@ -183,11 +197,11 @@ struct ContentView: View {
             minutesRoute = .history
         case .publishMinutes:
             minutesRoute = .publish
-        default:
-            break
+        case .manageBanners:
+            showBanners = true
         }
     }
-
+    
     private var drawer: some View {
         SideMenuView(
             selectedDestination: selectedMenuDestination,
@@ -198,7 +212,7 @@ struct ContentView: View {
             }
         )
     }
-
+    
     private func setMenu(_ visible: Bool) {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
             showMenu = visible
@@ -210,4 +224,5 @@ struct ContentView: View {
     ContentView()
         .environmentObject(BannerManagementViewModel(repository: LocalBannerRepository()))
         .environmentObject(AuthSession())
+        .environmentObject(SeriesStore())
 }
