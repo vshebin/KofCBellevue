@@ -13,6 +13,7 @@ import FirebaseFirestore
 @MainActor
 final class EventPermission: ObservableObject {
     @Published var canEdit = false
+    @Published var isAdmin = false
 
     func load() {
         guard let email = Auth.auth().currentUser?.email?.lowercased() else {
@@ -35,10 +36,14 @@ final class EventPermission: ObservableObject {
             roles = roles.map { $0.lowercased() }
 
             let active = (data["active"] as? Bool) ?? false
-            let allowed = active && (roles.contains("admin") || roles.contains("coordinator"))
+            let isAdminRole = roles.contains("admin")
+            let allowed = active && (isAdminRole || roles.contains("coordinator"))
             print("EventPermission: \(email) roles=\(roles) active=\(active) allowed=\(allowed)")
 
-            Task { @MainActor in self.canEdit = allowed }
+            Task { @MainActor in
+                self.canEdit = allowed
+                self.isAdmin = active && isAdminRole
+            }
         }
     }
 }

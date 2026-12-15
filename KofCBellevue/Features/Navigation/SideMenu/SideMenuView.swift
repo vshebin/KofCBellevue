@@ -10,6 +10,7 @@ import SwiftUI
 struct SideMenuView: View {
     let selectedDestination: SideMenuDestination
     let accent: Color
+    var showAdmin: Bool = false
 
     let onSelect: (SideMenuDestination) -> Void
     let onClose: () -> Void
@@ -23,6 +24,11 @@ struct SideMenuView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     menuItems(SideMenuDestination.mainItems)
+                    
+                    if showAdmin {
+                        sectionTitle("Administration")
+                        menuItems(SideMenuDestination.adminItems)
+                    }
 
                     sectionTitle("Meeting Minutes")
                     menuItems(SideMenuDestination.minutesItems)
@@ -58,6 +64,7 @@ struct SideMenuView: View {
                 .ignoresSafeArea()
         )
     }
+    
 
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {

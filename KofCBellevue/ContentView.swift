@@ -1,17 +1,22 @@
 import SwiftUI
+import Combine
 
 // UI prototype only: no authentication, server, or persistent messages.
 struct ContentView: View {
     @AppStorage("appearance") private var appearance = "System"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var bannerModel: BannerManagementViewModel
     @State private var tab = 0
     @State private var showMenu = false
     @State private var showNotifications = false
     @State private var minutesRoute: MinutesRoute?
     @State private var showBanners = false
+    @State private var showRoles = false
     @StateObject private var chatModel = ConversationListViewModel()
+    @StateObject private var permission = EventPermission()
     @ObservedObject private var tracker = UnreadTracker.shared
+    @ObservedObject private var reminderLog = ReminderLog.shared
     
     private let accent = Color(red: 0.14, green: 0.28, blue: 0.47)
     
@@ -22,6 +27,8 @@ struct ContentView: View {
     private var unreadCount: Int {
         unreadConversations.count
     }
+    
+    private var bellCount: Int { unreadCount + reminderLog.unreadCount }
     
     var body: some View {
         GeometryReader { geometry in
@@ -59,46 +66,71 @@ struct ContentView: View {
             }
         }
         .tint(accent)
+        .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in
+            reminderLog.objectWillChange.send()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reminderLog.objectWillChange.send() }
+        }
         .preferredColorScheme(appearance == "System" ? nil : (appearance == "Dark" ? .dark : .light))
         .sheet(isPresented: $showNotifications) {
             NavigationStack {
                 Group {
-                    if unreadConversations.isEmpty {
-                        EmptyPanel(
-                            symbol: "bell",
-                            title: "You're all caught up",
-                            subtitle: "New church notifications will appear here."
-                        )
-                        .padding()
+                    if unreadConversations.isEmpty && reminderLog.delivered.isEmpty {
+                        EmptyPanel(symbol: "bell", title: "You're all caught up",
+                                   subtitle: "New church notifications will appear here.")
+                            .padding()
                     } else {
-                        List(unreadConversations) { conversation in
-                            Button {
-                                showNotifications = false
-                                tab = 1
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(conversation.otherUserName(myUID: chatModel.myUID))
-                                        .font(.headline)
-                                    if !conversation.lastMessage.isEmpty {
-                                        Text(conversation.lastMessage)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(2)
+                        List {
+                            if !reminderLog.delivered.isEmpty {
+                                Section("Reminders") {
+                                    ForEach(reminderLog.delivered) { r in
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Label(r.title, systemImage: "calendar.badge.clock").font(.headline)
+                                            Text(r.body).font(.subheadline).foregroundStyle(.secondary)
+                                            Text(r.fire.formatted(date: .abbreviated, time: .shortened))
+                                                .font(.caption).foregroundStyle(.tertiary)
+                                        }
                                     }
                                 }
                             }
-                            .buttonStyle(.plain)
+                            if !unreadConversations.isEmpty {
+                                Section("Messages") {
+                                    ForEach(unreadConversations) { conversation in
+                                        Button {
+                                            showNotifications = false
+                                            tab = 1
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(conversation.otherUserName(myUID: chatModel.myUID)).font(.headline)
+                                                if !conversation.lastMessage.isEmpty {
+                                                    Text(conversation.lastMessage).font(.subheadline)
+                                                        .foregroundStyle(.secondary).lineLimit(2)
+                                                }
+                                            }
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
                 .navigationTitle("Notifications")
+                .onAppear { reminderLog.markSeen() }
                 .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        if !reminderLog.delivered.isEmpty {
+                            Button("Clear reminders") { reminderLog.clearDelivered() }
+                        }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { showNotifications = false }
                     }
                 }
             }
         }
+
         .sheet(item: $minutesRoute) { route in
             NavigationStack {
                 MinutesPlaceholderScreen(route: route)
@@ -122,6 +154,18 @@ struct ContentView: View {
             }
             .environmentObject(bannerModel)
         }
+        
+        .sheet(isPresented: $showRoles) {
+            NavigationStack {
+                RoleManagementScreen()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showRoles = false }
+                        }
+                    }
+            }
+        }
+
     }
     
     private var mainTabs: some View {
@@ -140,8 +184,8 @@ struct ContentView: View {
                             Button { showNotifications = true } label: {
                                 Image(systemName: "bell")
                                     .overlay(alignment: .topTrailing) {
-                                        if unreadCount > 0 {
-                                            Text(unreadCount > 99 ? "99+" : "\(unreadCount)")
+                                        if bellCount > 0 {
+                                            Text(bellCount > 99 ? "99+" : "\(bellCount)")
                                                 .font(.caption2.bold())
                                                 .foregroundStyle(.white)
                                                 .padding(.horizontal, 5)
@@ -151,7 +195,7 @@ struct ContentView: View {
                                         }
                                     }
                             }
-                            .accessibilityLabel("Notifications")
+                            .accessibilityLabel(bellCount > 0 ? "Notifications, \(bellCount) new" : "Notifications")
                         }
                     }
             }
@@ -174,7 +218,7 @@ struct ContentView: View {
         .task {
             try? await ChatRepository().saveMyProfile()
         }
-        .onAppear { chatModel.start() }
+        .onAppear { chatModel.start(); permission.load() }
         .onDisappear { chatModel.stop() }
     }
     
@@ -199,6 +243,8 @@ struct ContentView: View {
             minutesRoute = .publish
         case .manageBanners:
             showBanners = true
+        case .manageRoles:
+            showRoles = true
         }
     }
     
@@ -206,10 +252,9 @@ struct ContentView: View {
         SideMenuView(
             selectedDestination: selectedMenuDestination,
             accent: accent,
+            showAdmin: permission.isAdmin,
             onSelect: handleMenuSelection,
-            onClose: {
-                setMenu(false)
-            }
+            onClose: { setMenu(false) }
         )
     }
     
