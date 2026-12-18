@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 // Local-only storage shared by the editor and Home banner.
 // This prototype supports one draft and one published MOM.
@@ -69,6 +70,7 @@ enum LocalMinutesStorage {
 struct PublishMinutesScreen: View {
     @EnvironmentObject private var bannerModel:
         BannerManagementViewModel
+    @Environment(\.dismiss) private var dismiss
 
     @AppStorage(LocalMinutesStorage.draftTitleKey)
     private var savedDraftTitle = ""
@@ -86,6 +88,9 @@ struct PublishMinutesScreen: View {
     @State private var showMessage = false
     @State private var messageTitle = ""
     @State private var messageText = ""
+    @State private var pdfs: [PickedPDF] = []
+    @State private var showImporter = false
+    @State private var isPublishing = false
 
     private var canPublish: Bool {
         !title.trimmingCharacters(
@@ -95,8 +100,29 @@ struct PublishMinutesScreen: View {
             in: .whitespacesAndNewlines
         ).isEmpty
     }
-
+    
     var body: some View {
+        Section("Attachments (PDF, up to 10 MB each)") {
+            ForEach(pdfs) { pdf in
+                Label(pdf.name, systemImage: "doc.richtext")
+            }
+            .onDelete { pdfs.remove(atOffsets: $0) }
+
+            Button("Add PDF") { showImporter = true }
+        }
+        
+        .fileImporter(isPresented: $showImporter,
+                      allowedContentTypes: [.pdf],
+                      allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            let picked = MinutesViewModel.readPDFs(urls)
+            pdfs.append(contentsOf: picked.files)
+            if !picked.skipped.isEmpty {
+                notify(title: "Some files skipped",
+                       text: "Over 10 MB or unreadable: \(picked.skipped.joined(separator: ", "))")
+            }
+        }
+
         Form {
             Section("Meeting title") {
                 TextField(
@@ -127,18 +153,13 @@ struct PublishMinutesScreen: View {
                 }
                 .disabled(!canPublish)
 
-                Button("Publish on This Device") {
+                Button("Publish Minutes") {
                     showPublishConfirmation = true
                 }
                 .disabled(!canPublish)
+                
             } footer: {
-                Text(
-                    """
-                    Publishing updates Banner 5 on this device. \
-                    It replaces the previous locally published MOM. \
-                    It does not send anything to other members.
-                    """
-                )
+                Text("Publishing shares these minutes with all active members and updates Banner 5 on Home.")
             }
         }
         .navigationTitle("Publish Minutes")
@@ -169,32 +190,22 @@ struct PublishMinutesScreen: View {
                 .navigationTitle("MOM Preview")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(
-                        placement: .confirmationAction
-                    ) {
-                        Button("Done") {
-                            showPreview = false
-                        }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
                     }
                 }
             }
         }
         .confirmationDialog(
-            "Publish these minutes on this device?",
+            "Publish these minutes?",
             isPresented: $showPublishConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Publish Locally") {
-                publish()
-            }
+            Button("Publish") { publish() }
         } message: {
-            Text(
-                """
-                This replaces the previous locally published MOM \
-                and updates Banner 5 on Home.
-                """
-            )
+            Text("This sends the minutes to all active members and updates Banner 5 on Home.")
         }
+
         .alert(
             messageTitle,
             isPresented: $showMessage
@@ -212,52 +223,33 @@ struct PublishMinutesScreen: View {
 
     private func publish() {
         guard canPublish else { return }
-        
-        // Capture the completed MOM before clearing the form.
-        let publishedTitle = title.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-        
-        let publishedBody = minutesBody.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-        
-        let defaults = UserDefaults.standard
-        
-        // Save the published MOM separately from the draft.
-        defaults.set(
-            publishedTitle,
-            forKey: LocalMinutesStorage.publishedTitleKey
-        )
-        
-        defaults.set(
-            publishedBody,
-            forKey: LocalMinutesStorage.publishedBodyKey
-        )
-        
-        defaults.set(
-            Date(),
-            forKey: LocalMinutesStorage.publishedDateKey
-        )
-        
-        // Update Home using the saved published content.
-        LocalMinutesStorage.refreshBanner(in: bannerModel)
-        
-        // Clear the saved draft and editor for the next MOM.
-        savedDraftTitle = ""
-        savedDraftBody = ""
-        
-        title = ""
-        minutesBody = ""
-        
-        notify(
-            title: "Minutes Published",
-            text: """
-                Your MOM is published on this device.
-                The form is now ready for a new meeting.
-                """
-        )
+
+        let publishedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let publishedBody = minutesBody.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        Task {
+            do {
+                try await MinutesViewModel.publish(title: publishedTitle, body: publishedBody)
+
+                let defaults = UserDefaults.standard
+                defaults.set(publishedTitle, forKey: LocalMinutesStorage.publishedTitleKey)
+                defaults.set(publishedBody, forKey: LocalMinutesStorage.publishedBodyKey)
+                defaults.set(Date(), forKey: LocalMinutesStorage.publishedDateKey)
+                LocalMinutesStorage.refreshBanner(in: bannerModel)
+
+                savedDraftTitle = ""
+                savedDraftBody = ""
+                title = ""
+                minutesBody = ""
+
+                notify(title: "Minutes Published",
+                       text: "Your minutes are now visible to all active members.")
+            } catch {
+                notify(title: "Could not publish", text: error.localizedDescription)
+            }
+        }
     }
+
 
     private func notify(title: String, text: String) {
         messageTitle = title

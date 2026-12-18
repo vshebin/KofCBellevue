@@ -42,5 +42,8 @@ struct AuthRootView<PublicBanner: View>: View {
         .onChange(of: session.user?.uid, initial: true) { _, _ in
             emailVerified = session.user?.isEmailVerified ?? false
         }
+        .task(id: emailVerified) {
+            if emailVerified { await MemberRecordService.ensureRecord() }
+        }
     }
 }

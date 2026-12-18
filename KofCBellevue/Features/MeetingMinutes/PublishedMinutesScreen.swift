@@ -6,10 +6,18 @@
 //
 
 import SwiftUI
+import QuickLook
+import UniformTypeIdentifiers
 
 struct PublishedMinutesScreen: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = MinutesViewModel()
+    @StateObject private var permission = MinutesPermission()
+
+    @State private var showImporter = false
+    @State private var previewURL: URL?
+    @State private var isWorking = false
+    @State private var alertText: String?
 
     var body: some View {
         ScrollView {
@@ -41,6 +49,18 @@ struct PublishedMinutesScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
+
+                    if !latest.attachments.isEmpty {
+                        Divider()
+                        Text("Attachments").font(.headline)
+                        ForEach(latest.attachments) { file in
+                            Button { open(file) } label: {
+                                Label(file.name, systemImage: "doc.richtext")
+                            }
+                        }
+                    }
+
+                    if isWorking { ProgressView() }
                 } else {
                     ContentUnavailableView(
                         "No Published Minutes",
@@ -55,11 +75,58 @@ struct PublishedMinutesScreen: View {
         .navigationTitle("Meeting Minutes")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                if permission.canEdit, model.latest != nil {
+                    Button("Add PDF") { showImporter = true }
+                        .disabled(isWorking)
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
             }
         }
+        .fileImporter(isPresented: $showImporter,
+                      allowedContentTypes: [.pdf],
+                      allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result, let id = model.latest?.id else { return }
+            let picked = MinutesViewModel.readPDFs(urls)
+            if !picked.skipped.isEmpty {
+                alertText = "Skipped (over 10 MB or unreadable): \(picked.skipped.joined(separator: ", "))"
+            }
+            guard !picked.files.isEmpty else { return }
+            isWorking = true
+            Task {
+                do {
+                    try await MinutesViewModel.addAttachments(picked.files, to: id)
+                } catch {
+                    alertText = error.localizedDescription
+                }
+                isWorking = false
+            }
+        }
+        .quickLookPreview($previewURL)
+        .alert("Meeting Minutes", isPresented: Binding(
+            get: { alertText != nil },
+            set: { if !$0 { alertText = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(alertText ?? "")
+        }
         .onAppear { model.start() }
         .onDisappear { model.stop() }
+        .task { await permission.load() }
+    }
+
+    private func open(_ file: MinutesAttachment) {
+        isWorking = true
+        Task {
+            do {
+                previewURL = try await MinutesViewModel.download(file)
+            } catch {
+                alertText = error.localizedDescription
+            }
+            isWorking = false
+        }
     }
 }

@@ -22,6 +22,7 @@ struct HomeScreen: View {
     @ObservedObject private var tracker = UnreadTracker.shared
     @State private var selectedConversation: Conversation?
     @StateObject private var permission = EventPermission()
+    @StateObject private var minutesModel = MinutesViewModel()
     
     var openMessages: () -> Void
     
@@ -77,7 +78,25 @@ struct HomeScreen: View {
             permission.load()
             bannerModel.start()
             seriesStore.start()
+            minutesModel.start()
         }
+        .onChange(of: minutesModel.latest, initial: true) { _, latest in
+            guard let latest else {
+                bannerModel.setLatestMinutesBanner(nil)
+                return
+            }
+            bannerModel.setLatestMinutesBanner(
+                BannerContent(
+                    slot: .minutes,
+                    title: latest.title,
+                    subtitle: "Published \(latest.publishedAt.formatted(date: .abbreviated, time: .omitted))",
+                    imageDescription: "Published meeting minutes",
+                    isPublished: true,
+                    isEnabled: true
+                )
+            )
+        }
+
         .navigationDestination(item: $selectedConversation) { conversation in
             ChatScreen(conversation: conversation)
         }

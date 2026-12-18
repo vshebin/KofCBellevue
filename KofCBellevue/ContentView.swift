@@ -1,7 +1,6 @@
 import SwiftUI
 import Combine
 
-// UI prototype only: no authentication, server, or persistent messages.
 struct ContentView: View {
     @AppStorage("appearance") private var appearance = "System"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -131,18 +130,18 @@ struct ContentView: View {
                 }
             }
         }
-
         .sheet(item: $minutesRoute) { route in
             NavigationStack {
-                MinutesPlaceholderScreen(route: route)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") {
-                                minutesRoute = nil
-                            }
-                        }
-                    }
+                switch route {
+                case .latest:
+                    PublishedMinutesScreen()
+                case .history:
+                    MinutesHistoryScreen()
+                case .publish:
+                    PublishMinutesScreen()
+                }
             }
+            .environmentObject(bannerModel)
         }
         .sheet(isPresented: $showBanners) {
             NavigationStack {
@@ -155,7 +154,6 @@ struct ContentView: View {
             }
             .environmentObject(bannerModel)
         }
-        
         .sheet(isPresented: $showRoles) {
             NavigationStack {
                 RoleManagementScreen()
@@ -166,7 +164,6 @@ struct ContentView: View {
                     }
             }
         }
-
     }
     
     private var mainTabs: some View {
@@ -228,7 +225,6 @@ struct ContentView: View {
     }
     
     private func handleMenuSelection(_ destination: SideMenuDestination) {
-        print("Menu selected:", destination)
         setMenu(false)
         
         switch destination {

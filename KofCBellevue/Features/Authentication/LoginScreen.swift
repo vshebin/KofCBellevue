@@ -32,6 +32,15 @@ struct LoginScreen: View {
                     SecureField("Password", text: $password)
                         .textContentType(.password)
                         .textFieldStyle(.roundedBorder)
+                    
+                    NavigationLink {
+                        ForgotPasswordScreen(prefilledEmail: email)
+                    } label: {
+                        Text("Forgot password?")
+                            .font(.footnote.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .disabled(session.isBusy)
                 }
                 
                 if let message = session.errorMessage {

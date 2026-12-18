@@ -1,0 +1,24 @@
+{
+  "name": "kofcbellevue",
+  "version": "1.0.0",
+  "description": "An iOS app project for the Knights of Columbus Bellevue community, built with Swift and SwiftUI.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vshebin/KofCBellevue.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/vshebin/KofCBellevue/issues"
+  },
+  "homepage": "https://github.com/vshebin/KofCBellevue#readme",
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  }
+}
