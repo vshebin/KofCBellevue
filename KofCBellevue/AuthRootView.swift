@@ -6,9 +6,11 @@
 //
 
 import SwiftUI
+import FirebaseAuth
 
 struct AuthRootView<PublicBanner: View>: View {
     @EnvironmentObject private var session: AuthSession
+    @State private var emailVerified = false
 
     private let publicBanner: () -> PublicBanner
 
@@ -23,7 +25,11 @@ struct AuthRootView<PublicBanner: View>: View {
             if session.isRestoringSession {
                 ProgressView("Opening KoC Bellevue…")
             } else if session.user != nil && !session.isBusy {
-                ContentView()
+                if emailVerified {
+                    ContentView()
+                } else {
+                    VerifyEmailScreen { emailVerified = true }
+                }
             } else {
                 PublicLandingScreen(
                 bannerAssetName: "ChurchBanner"
@@ -32,6 +38,9 @@ struct AuthRootView<PublicBanner: View>: View {
         }
         .task {
             session.start()
+        }
+        .onChange(of: session.user?.uid, initial: true) { _, _ in
+            emailVerified = session.user?.isEmailVerified ?? false
         }
     }
 }

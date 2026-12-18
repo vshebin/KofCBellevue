@@ -15,12 +15,12 @@ final class ConversationListViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var isWorking = false
     @Published var openedConversation: Conversation?
-    
+
     private let repository = ChatRepository()
     private var listener: ListenerRegistration?
-    
+
     var myUID: String { repository.myUID ?? "" }
-    
+
     func start() {
         Task {
             try? await repository.saveMyProfile()
@@ -28,19 +28,29 @@ final class ConversationListViewModel: ObservableObject {
         guard listener == nil else { return }
         listener = repository.listenConversations(
             onChange: { [weak self] items in
-                Task { @MainActor in self?.conversations = items }
+                Task { @MainActor in
+                    guard let self else { return }
+                    let me = self.myUID
+                    self.conversations = items.filter { conversation in
+                        if conversation.isGroup { return true }
+                        guard let other = conversation.participantIDs.first(where: { $0 != me }) else {
+                            return true
+                        }
+                        return !BlockedUsers.shared.isBlocked(other)
+                    }
+                }
             },
             onError: { [weak self] error in
                 Task { @MainActor in self?.errorMessage = error.localizedDescription }
             }
         )
     }
-    
+
     func stop() {
         listener?.remove()
         listener = nil
     }
-    
+
     func startChat(withEmail email: String) async {
         isWorking = true
         defer { isWorking = false }
@@ -61,17 +71,17 @@ final class ChatViewModel: ObservableObject {
     @Published var messages: [ChatMessage] = []
     @Published var draft = ""
     @Published var errorMessage: String?
-    
+
     let conversation: Conversation
     private let repository = ChatRepository()
     private var listener: ListenerRegistration?
-    
+
     var myUID: String { repository.myUID ?? "" }
-    
+
     init(conversation: Conversation) {
         self.conversation = conversation
     }
-    
+
     func start() {
         guard listener == nil else { return }
         listener = repository.listenMessages(
@@ -84,12 +94,12 @@ final class ChatViewModel: ObservableObject {
             }
         )
     }
-    
+
     func stop() {
         listener?.remove()
         listener = nil
     }
-    
+
     func send() {
         let text = draft
         draft = ""

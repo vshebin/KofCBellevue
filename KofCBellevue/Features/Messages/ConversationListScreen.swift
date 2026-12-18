@@ -21,6 +21,7 @@ struct ConversationListScreen: View {
     @StateObject private var viewModel = ConversationListViewModel()
     @State private var showNewMessage = false
     @State private var pendingConversation: Conversation?
+    @ObservedObject private var tracker = UnreadTracker.shared
 
     var body: some View {
         List {
@@ -29,27 +30,37 @@ struct ConversationListScreen: View {
                     .foregroundStyle(.secondary)
             }
 
-            ForEach(viewModel.conversations) { conversation in
+            ForEach(sortedConversations) { conversation in
+                let unread = tracker.isUnread(conversation)
                 NavigationLink(value: conversation) {
                     HStack(spacing: 12) {
                         Image(systemName: conversation.isGroup ? "person.3.fill" : "person.crop.circle.fill")
                             .font(.title2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(unread ? Color.accentColor : .secondary)
                             .frame(width: 36)
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text(conversation.otherUserName(myUID: viewModel.myUID))
                                 .font(.headline)
+                                .fontWeight(unread ? .bold : .regular)
+                                .foregroundStyle(unread ? Color.accentColor : .primary)
                                 .lineLimit(1)
                             if !conversation.lastMessage.isEmpty {
                                 Text(conversation.lastMessage)
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .fontWeight(unread ? .semibold : .regular)
+                                    .foregroundStyle(unread ? .primary : .secondary)
                                     .lineLimit(1)
                             }
                         }
+                        Spacer(minLength: 0)
+                        if unread {
+                            Circle().fill(Color.accentColor).frame(width: 10, height: 10)
+                        }
                     }
                 }
+                .listRowBackground(unread ? Color.accentColor.opacity(0.10)
+                                          : Color(.secondarySystemGroupedBackground))
             }
 
             Color.clear
@@ -88,4 +99,13 @@ struct ConversationListScreen: View {
         .onAppear { viewModel.start() }
         .onDisappear { viewModel.stop() }
     }
+
+    private var sortedConversations: [Conversation] {
+        viewModel.conversations.sorted { a, b in
+            let ua = tracker.isUnread(a), ub = tracker.isUnread(b)
+            if ua != ub { return ua }
+            return (a.updatedAt ?? .distantPast) > (b.updatedAt ?? .distantPast)
+        }
+    }
+
 }

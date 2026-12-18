@@ -98,6 +98,7 @@ struct ContentView: View {
                                 Section("Messages") {
                                     ForEach(unreadConversations) { conversation in
                                         Button {
+                                            tracker.markSeen(conversation)
                                             showNotifications = false
                                             tab = 1
                                         } label: {
