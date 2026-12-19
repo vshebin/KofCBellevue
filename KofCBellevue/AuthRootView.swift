@@ -10,6 +10,7 @@ import FirebaseAuth
 
 struct AuthRootView<PublicBanner: View>: View {
     @EnvironmentObject private var session: AuthSession
+    @EnvironmentObject private var seriesStore: SeriesStore
     @State private var emailVerified = false
 
     private let publicBanner: () -> PublicBanner
@@ -26,7 +27,7 @@ struct AuthRootView<PublicBanner: View>: View {
                 ProgressView("Opening KoC Bellevue…")
             } else if session.user != nil && !session.isBusy {
                 if emailVerified {
-                    ContentView()
+                    MemberGateView { ContentView() }
                 } else {
                     VerifyEmailScreen { emailVerified = true }
                 }
@@ -39,11 +40,16 @@ struct AuthRootView<PublicBanner: View>: View {
         .task {
             session.start()
         }
-        .onChange(of: session.user?.uid, initial: true) { _, _ in
+        .onChange(of: session.user?.uid, initial: true) { _, uid in
             emailVerified = session.user?.isEmailVerified ?? false
+            if uid == nil { seriesStore.reset() }
         }
         .task(id: emailVerified) {
-            if emailVerified { await MemberRecordService.ensureRecord() }
+            guard emailVerified else { return }
+            await MemberRecordService.ensureRecord()
+            if let uid = session.user?.uid {
+                await session.syncRemoteProfileImage(for: uid)
+            }
         }
     }
 }

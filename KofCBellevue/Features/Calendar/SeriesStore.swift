@@ -27,7 +27,14 @@ final class SeriesStore: ObservableObject {
             let message = error?.localizedDescription
             Task { @MainActor in
                 guard let self else { return }
-                if let message { self.errorMessage = "Could not load recurring events: \(message)"; return }
+                if let message {
+                    self.errorMessage = "Could not load recurring events: \(message)"
+                    // The listener is dead after an error, so clear it to allow a restart.
+                    self.listener?.remove()
+                    self.listener = nil
+                    return
+                }
+                self.errorMessage = nil
                 guard let items else { return }
                 self.series = items.sorted { $0.title < $1.title }
                 ReminderScheduler.shared.updateSeries(self.series)
@@ -36,6 +43,12 @@ final class SeriesStore: ObservableObject {
     }
 
     func stop() { listener?.remove(); listener = nil }
+
+    func reset() {
+        stop()
+        series = []
+        ReminderScheduler.shared.updateSeries([])
+    }
 
     func save(_ s: EventSeries) async throws {
         try await collection.document(s.id).setData(s.data)

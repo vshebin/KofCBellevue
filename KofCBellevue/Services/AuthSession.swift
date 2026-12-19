@@ -232,9 +232,37 @@ final class AuthSession: ObservableObject {
             try fileURL.setResourceValues(values)
 
             applyProfileImage(image)
+            Task {
+                do {
+                    try await AvatarService.shared.upload(image)
+                } catch {
+                    errorMessage = "Photo saved on this device but could not be uploaded: \(error.localizedDescription)"
+                }
+            }
         } catch {
             errorMessage = "Unable to save profile photo: \(error.localizedDescription)"
         }
+    }
+    
+    func syncRemoteProfileImage(for userID: String) async {
+        guard user?.uid == userID else { return }
+
+        guard let version = await AvatarService.shared.myPhotoVersion() else {
+            // No uploaded photo yet: upload this device's photo once.
+            if let local = profileImage {
+                try? await AvatarService.shared.upload(local)
+            }
+            return
+        }
+
+        guard let image = await AvatarService.shared.image(for: userID, version: version),
+              user?.uid == userID else { return }
+
+        if let url = try? profilePhotoURL(for: userID),
+           let data = image.jpegData(compressionQuality: 0.85) {
+            try? data.write(to: url, options: .atomic)
+        }
+        applyProfileImage(image)
     }
     
     private enum ProfilePhotoError: Error {

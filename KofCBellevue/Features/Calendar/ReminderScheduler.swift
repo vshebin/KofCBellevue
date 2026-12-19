@@ -29,7 +29,14 @@ final class ReminderScheduler {
     func start() {
         guard eventsListener == nil else { return }
         Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
-        eventsListener = Firestore.firestore().collection("events").addSnapshotListener { [weak self] snapshot, _ in
+        eventsListener = Firestore.firestore().collection("events").addSnapshotListener { [weak self] snapshot, error in
+            if error != nil {
+                Task { @MainActor in
+                    self?.eventsListener?.remove()
+                    self?.eventsListener = nil
+                }
+                return
+            }
             guard let snapshot else { return }
             let parsed: [EventInfo] = snapshot.documents.compactMap { doc in
                 let d = doc.data()

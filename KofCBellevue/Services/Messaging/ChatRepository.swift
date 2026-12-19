@@ -39,13 +39,15 @@ final class ChatRepository {
     func saveMyProfile() async throws {
         guard let user = Auth.auth().currentUser,
               let rawEmail = user.email else { throw ChatError.notSignedIn }
-        
-        try await db.collection("members")
-            .document(rawEmail.lowercased())
-            .updateData([
-                "authUID": user.uid,
-                "updatedAt": FieldValue.serverTimestamp()
-            ])
+
+        let ref = db.collection("members").document(rawEmail.lowercased())
+        let snap = try await ref.getDocument()
+        guard snap.data()?["active"] as? Bool == true else { return }
+
+        try await ref.updateData([
+            "authUID": user.uid,
+            "updatedAt": FieldValue.serverTimestamp()
+        ])
     }
     
     func findProfile(email: String) async throws -> ChatProfile? {

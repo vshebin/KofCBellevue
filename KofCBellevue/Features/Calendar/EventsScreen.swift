@@ -582,6 +582,11 @@ struct EventDetailScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { print("Detail opened:", event.id, event.seriesID ?? "no series") }
+        .onChange(of: seriesStore.series) { _, list in
+            if let sid = event.seriesID, !list.contains(where: { $0.id == sid }) {
+                dismiss()
+            }
+        }
         .background(Color(.systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -6,6 +6,7 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var bannerModel: BannerManagementViewModel
+    @EnvironmentObject private var session: AuthSession
     @State private var tab = 0
     @State private var showMenu = false
     @State private var showNotifications = false
@@ -78,7 +79,7 @@ struct ContentView: View {
                     if unreadConversations.isEmpty && reminderLog.delivered.isEmpty {
                         EmptyPanel(symbol: "bell", title: "You're all caught up",
                                    subtitle: "New church notifications will appear here.")
-                            .padding()
+                        .padding()
                     } else {
                         List {
                             if !reminderLog.delivered.isEmpty {
@@ -210,7 +211,13 @@ struct ContentView: View {
                 .tag(2)
             
             NavigationStack { ProfileScreen() }
-                .tabItem { Label("Profile", systemImage: "person.crop.circle.fill") }
+                .tabItem {
+                    if let image = session.profileTabImage {
+                        Label { Text("Profile") } icon: { Image(uiImage: image) }
+                    } else {
+                        Label("Profile", systemImage: "person.crop.circle.fill")
+                    }
+                }
                 .tag(3)
         }
         .task {
